@@ -101,14 +101,24 @@ def student_dashboard():
     supabase = get_supabase()
 
     # Fetch ONLY this logged-in student's profile & QR token
-    student_resp = (
-        supabase.table("users")
-        .select("id, roll_no, name, qr_token, department, year, section, email")
-        .eq("id", user["user_id"])
-        .eq("role", "student")
-        .limit(1)
-        .execute()
-    )
+    try:
+        student_resp = (
+            supabase.table("users")
+            .select("id, roll_no, name, qr_token, department, year, section, email")
+            .eq("id", user["user_id"])
+            .eq("role", "student")
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        student_resp = (
+            supabase.table("users")
+            .select("id, roll_no, name, qr_token")
+            .eq("id", user["user_id"])
+            .eq("role", "student")
+            .limit(1)
+            .execute()
+        )
     student_rows = student_resp.data or []
     student = student_rows[0] if student_rows else {
         "id": user["user_id"],

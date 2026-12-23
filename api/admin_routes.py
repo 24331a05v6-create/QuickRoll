@@ -79,13 +79,26 @@ def admin_dashboard():
         s["start_time_display"] = _format_time_display(s.get("start_time"))
         s["end_time_display"] = _format_time_display(s.get("end_time"))
 
-    users_resp = (
-        supabase.table("users")
-        .select("id, roll_no, name, role, department, year, section, email, created_at")
-        .order("role", desc=False)
-        .order("roll_no", desc=False)
-        .execute()
-    )
+    try:
+        users_resp = (
+            supabase.table("users")
+            .select("id, roll_no, name, role, department, year, section, email, created_at")
+            .order("role", desc=False)
+            .order("roll_no", desc=False)
+            .execute()
+        )
+    except Exception:
+        users_resp = (
+            supabase.table("users")
+            .select("id, roll_no, name, role, created_at")
+            .order("role", desc=False)
+            .order("roll_no", desc=False)
+            .execute()
+        )
+        flash(
+            "Database upgrade pending: run the ALTER TABLE SQL from supabase_schema.sql in Supabase to enable Department, Year, Section, and Email.",
+            "warning",
+        )
     users = users_resp.data or []
     students = [u for u in users if u.get("role") == "student"]
 
@@ -492,13 +505,22 @@ def export_csv(session_id: str):
 
     session_info = session_rows[0]
 
-    students_resp = (
-        supabase.table("users")
-        .select("id, roll_no, name, department, year, section, email")
-        .eq("role", "student")
-        .order("roll_no", desc=False)
-        .execute()
-    )
+    try:
+        students_resp = (
+            supabase.table("users")
+            .select("id, roll_no, name, department, year, section, email")
+            .eq("role", "student")
+            .order("roll_no", desc=False)
+            .execute()
+        )
+    except Exception:
+        students_resp = (
+            supabase.table("users")
+            .select("id, roll_no, name")
+            .eq("role", "student")
+            .order("roll_no", desc=False)
+            .execute()
+        )
     students = students_resp.data or []
 
     att_resp = (
