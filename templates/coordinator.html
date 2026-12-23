@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coordinator Scanner — QuickRoll</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    /* Ensure html5-qrcode video fits mobile screens cleanly on iOS & Android */
+    #qrReader video {
+      width: 100% !important;
+      max-width: 100%;
+      height: auto !important;
+      border-radius: 0.75rem;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900">
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h2m4-3h-2v2m0 4h2m-6 0h2v-2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight text-slate-900 sm:text-lg">QuickRoll</h1>
+          <p class="text-xs font-medium text-emerald-600">Coordinator Scanner</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="hidden text-right sm:block">
+          <p class="text-sm font-semibold text-slate-900 leading-tight">{{ user.name }}</p>
+          <p class="text-xs text-slate-500">
+            {{ user.roll_no }} &bull; <span class="capitalize font-medium text-emerald-600">{{ user.role }}</span>
+          </p>
+        </div>
+        <form method="POST" action="{{ url_for('logout') }}">
+          <button
+            type="submit"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+          >
+            <svg class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+            </svg>
+            Logout
+          </button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, message in messages %}
+            <div role="alert" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <!-- Session Selector -->
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="w-full sm:max-w-lg">
+          <label for="sessionSelect" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            Active Workshop Session
+          </label>
+          <select
+            id="sessionSelect"
+            {% if not sessions %}disabled{% endif %}
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-sm font-semibold text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100 disabled:text-slate-400"
+          >
+            {% if sessions %}
+              {% for s in sessions %}
+                <option value="{{ s.id }}" {% if selected_session and s.id == selected_session.id %}selected{% endif %}>
+                  {{ s.session_date }} ({{ s.start_time_display }}–{{ s.end_time_display }}) — {{ s.title }}
+                </option>
+              {% endfor %}
+            {% else %}
+              <option value="">No sessions available</option>
+            {% endif %}
+          </select>
+        </div>
+        {% if sessions %}
+          <div class="flex flex-wrap items-center gap-2.5">
+            <a
+              id="exportCsvBtn"
+              href="{{ url_for('admin.export_csv', session_id=selected_session.id) if selected_session else '#' }}"
+              class="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 sm:flex-none"
+            >
+              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Download CSV
+            </a>
+            <button
+              type="button"
+              id="refreshBtn"
+              class="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 sm:flex-none"
+            >
+              <svg class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              Refresh List
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Live Scan Feedback Banner -->
+    <div id="scanFeedback" role="status" aria-live="polite" class="hidden rounded-2xl border px-5 py-4 text-base font-semibold shadow-sm transition">
+      <div class="flex items-center justify-between gap-3">
+        <span id="scanFeedbackText"></span>
+        <button type="button" onclick="document.getElementById('scanFeedback').classList.add('hidden')" aria-label="Dismiss message" class="opacity-60 hover:opacity-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    {% if sessions %}
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <!-- Camera QR Scanner Card -->
+        <section class="lg:col-span-5 space-y-4">
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Live QR Scanner</h2>
+                <p class="text-xs text-slate-500">Uses rear camera with 2.5s duplicate cooldown.</p>
+              </div>
+              <span id="scannerStatusBadge" class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                <span class="h-2 w-2 rounded-full bg-slate-400"></span>
+                Idle
+              </span>
+            </div>
+
+            <!-- Camera Viewport -->
+            <div class="relative overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-900/5 min-h-[280px] flex items-center justify-center">
+              <div id="qrReader" class="w-full"></div>
+              <div id="qrPlaceholder" class="px-6 py-12 text-center">
+                <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                </svg>
+                <p class="mt-3 text-sm font-medium text-slate-600">Camera scanner is stopped</p>
+                <p class="mt-1 text-xs text-slate-400">Tap "Start Scanner" below to scan student QR codes.</p>
+              </div>
+            </div>
+
+            <!-- Big Touch-Friendly Buttons -->
+            <div class="mt-4 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                id="startScanBtn"
+                class="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:opacity-50"
+              >
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+                </svg>
+                Start Scanner
+              </button>
+              <button
+                type="button"
+                id="stopScanBtn"
+                disabled
+                class="flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 disabled:opacity-40"
+              >
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
+                </svg>
+                Stop Scanner
+              </button>
+            </div>
+
+            <!-- Manual Fallback Input -->
+            <div class="mt-5 border-t border-slate-200 pt-5">
+              <label for="manualInput" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Manual QR Token / Roll No Fallback
+              </label>
+              <form id="manualForm" class="flex gap-2">
+                <input
+                  id="manualInput"
+                  type="text"
+                  placeholder="Enter QR token or Roll No (e.g. WS-1001)"
+                  autocomplete="off"
+                  class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                />
+                <button
+                  type="submit"
+                  class="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
+                >
+                  Mark
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Summary + Full Student Attendance List -->
+        <section class="lg:col-span-7 space-y-5">
+          <!-- Summary Counts -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Students</p>
+              <p id="totalCount" class="mt-1.5 text-2xl font-bold text-slate-900 sm:text-3xl">{{ initial_attendance.summary.total_students }}</p>
+            </div>
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm sm:p-5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Present</p>
+              <p id="presentCount" class="mt-1.5 text-2xl font-bold text-emerald-700 sm:text-3xl">{{ initial_attendance.summary.present_count }}</p>
+            </div>
+            <div class="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 shadow-sm sm:p-5">
+              <p class="text-xs font-semibold uppercase tracking-wide text-rose-700">Absent</p>
+              <p id="absentCount" class="mt-1.5 text-2xl font-bold text-rose-700 sm:text-3xl">{{ initial_attendance.summary.absent_count }}</p>
+            </div>
+          </div>
+
+          <!-- Filterable Table -->
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div class="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="Filter students">
+                <button type="button" data-filter="all" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">All</button>
+                <button type="button" data-filter="Present" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Present</button>
+                <button type="button" data-filter="Absent" class="filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition">Absent</button>
+              </div>
+              <input
+                id="searchInput"
+                type="search"
+                placeholder="Search roll no or name..."
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:w-56"
+              />
+            </div>
+
+            <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+              <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                <thead class="sticky top-0 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3 sm:px-5">Roll No</th>
+                    <th class="px-4 py-3">Student Name</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3 sm:px-5">Marked At</th>
+                  </tr>
+                </thead>
+                <tbody id="attendanceBody" class="divide-y divide-slate-100 bg-white"></tbody>
+              </table>
+            </div>
+            <div id="emptyTableMsg" class="hidden px-6 py-10 text-center text-sm text-slate-500">
+              No students match your current filter.
+            </div>
+          </div>
+        </section>
+      </div>
+    {% else %}
+      <div class="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
+        <p class="text-base font-semibold text-slate-700">No workshop sessions found.</p>
+        <p class="mt-1 text-sm text-slate-500">Ask an admin to create a workshop session before scanning attendance.</p>
+      </div>
+    {% endif %}
+  </main>
+
+  <script id="initialAttendanceData" type="application/json">{{ initial_attendance | tojson }}</script>
+  <script>
+    const sessionSelect = document.getElementById("sessionSelect");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const scanFeedback = document.getElementById("scanFeedback");
+    const scanFeedbackText = document.getElementById("scanFeedbackText");
+    const startScanBtn = document.getElementById("startScanBtn");
+    const stopScanBtn = document.getElementById("stopScanBtn");
+    const scannerStatusBadge = document.getElementById("scannerStatusBadge");
+    const qrReaderEl = document.getElementById("qrReader");
+    const qrPlaceholder = document.getElementById("qrPlaceholder");
+    const manualForm = document.getElementById("manualForm");
+    const manualInput = document.getElementById("manualInput");
+    const attendanceBody = document.getElementById("attendanceBody");
+    const emptyTableMsg = document.getElementById("emptyTableMsg");
+    const searchInput = document.getElementById("searchInput");
+    const filterBtns = document.querySelectorAll(".filter-btn");
+    const totalCountEl = document.getElementById("totalCount");
+    const presentCountEl = document.getElementById("presentCount");
+    const absentCountEl = document.getElementById("absentCount");
+
+    const SCAN_COOLDOWN_MS = 2500;
+    let html5QrCode = null;
+    let isScannerRunning = false;
+    let isSubmitting = false;
+    let lastScanTime = 0;
+    let lastScannedCode = "";
+    let currentFilter = "all";
+    let highlightedStudentId = null;
+
+    let attendanceData = JSON.parse(
+      document.getElementById("initialAttendanceData")?.textContent || '{"students":[],"summary":{}}'
+    );
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function formatLocalTime(isoStr) {
+      if (!isoStr) return "—";
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return isoStr;
+      return dt.toLocaleString([], {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+
+    function showFeedback(type, message) {
+      if (!scanFeedback || !scanFeedbackText) return;
+      scanFeedbackText.textContent = message;
+      scanFeedback.className = "rounded-2xl border px-5 py-4 text-base font-semibold shadow-sm transition";
+      if (type === "success") {
+        scanFeedback.classList.add("border-emerald-300", "bg-emerald-50", "text-emerald-800");
+      } else if (type === "duplicate") {
+        scanFeedback.classList.add("border-amber-300", "bg-amber-50", "text-amber-800");
+      } else {
+        scanFeedback.classList.add("border-rose-300", "bg-rose-50", "text-rose-800");
+      }
+    }
+
+    function recomputeSummary() {
+      const students = attendanceData.students || [];
+      const total = students.length;
+      const present = students.filter((s) => s.status === "Present").length;
+      const absent = total - present;
+      attendanceData.summary = {
+        total_students: total,
+        present_count: present,
+        absent_count: absent,
+        percentage: total > 0 ? Math.round((present / total) * 1000) / 10 : 0,
+      };
+    }
+
+    function renderFilterButtons() {
+      const sum = attendanceData.summary || { total_students: 0, present_count: 0, absent_count: 0 };
+      filterBtns.forEach((btn) => {
+        const f = btn.dataset.filter;
+        const label =
+          f === "all"
+            ? `All (${sum.total_students || 0})`
+            : f === "Present"
+            ? `Present (${sum.present_count || 0})`
+            : `Absent (${sum.absent_count || 0})`;
+        btn.textContent = label;
+        const active = f === currentFilter;
+        btn.className = active
+          ? "filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition bg-white text-slate-900 shadow-sm"
+          : "filter-btn rounded-lg px-3 py-1.5 text-xs font-semibold transition text-slate-600 hover:text-slate-900";
+      });
+    }
+
+    function renderAttendance() {
+      if (!attendanceBody) return;
+      recomputeSummary();
+      const sum = attendanceData.summary;
+      if (totalCountEl) totalCountEl.textContent = sum.total_students;
+      if (presentCountEl) presentCountEl.textContent = sum.present_count;
+      if (absentCountEl) absentCountEl.textContent = sum.absent_count;
+      renderFilterButtons();
+
+      const query = (searchInput?.value || "").trim().toLowerCase();
+      const filtered = (attendanceData.students || []).filter((s) => {
+        const statusOk = currentFilter === "all" || s.status === currentFilter;
+        const searchOk = !query || `${s.roll_no} ${s.name}`.toLowerCase().includes(query);
+        return statusOk && searchOk;
+      });
+
+      attendanceBody.innerHTML = filtered
+        .map((s) => {
+          const isPresent = s.status === "Present";
+          const isHighlighted = highlightedStudentId && s.id === highlightedStudentId;
+          const badge = isPresent
+            ? '<span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">Present</span>'
+            : '<span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-600/20">Absent</span>';
+          const rowBg = isHighlighted ? "bg-emerald-50/90" : "hover:bg-slate-50/70";
+          return `
+            <tr class="${rowBg} transition">
+              <td class="px-4 py-3 whitespace-nowrap font-mono text-xs font-semibold text-slate-800 sm:px-5">${escapeHtml(s.roll_no)}</td>
+              <td class="px-4 py-3 font-medium text-slate-900">${escapeHtml(s.name)}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${badge}</td>
+              <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600 sm:px-5">${escapeHtml(isPresent ? formatLocalTime(s.marked_at) : "—")}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      if (emptyTableMsg) {
+        emptyTableMsg.classList.toggle("hidden", filtered.length > 0);
+      }
+    }
+
+    async function loadSessionAttendance(sessionId) {
+      if (!sessionId) return;
+      try {
+        const res = await fetch(`/api/session-attendance/${encodeURIComponent(sessionId)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback("error", data.message || "Could not load session attendance.");
+          return;
+        }
+        attendanceData = data;
+        highlightedStudentId = null;
+        if (exportCsvBtn) {
+          exportCsvBtn.href = `/admin/export-csv/${encodeURIComponent(sessionId)}`;
+        }
+        renderAttendance();
+        const url = new URL(window.location);
+        url.searchParams.set("session_id", sessionId);
+        window.history.replaceState({}, "", url);
+      } catch {
+        showFeedback("error", "Network error loading session attendance.");
+      }
+    }
+
+    async function submitAttendance(tokenValue, allowRollNo = false) {
+      const sessionId = sessionSelect?.value;
+      const cleanToken = (tokenValue || "").trim();
+      if (!sessionId) {
+        showFeedback("error", "Please select an active workshop session first.");
+        return;
+      }
+      if (!cleanToken) {
+        showFeedback("error", "Please enter a valid QR token or Roll Number.");
+        return;
+      }
+      if (isSubmitting) return;
+      isSubmitting = true;
+
+      try {
+        const res = await fetch("/api/mark-attendance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            session_id: sessionId,
+            qr_token: cleanToken,
+            allow_roll_no: allowRollNo,
+          }),
+        });
+        const data = await res.json();
+
+        if (res.ok && data.status === "success") {
+          showFeedback("success", data.message || "Marked Present");
+          // Update student row and counters immediately without reloading
+          const studentId = data.student?.id;
+          const row = (attendanceData.students || []).find((s) => s.id === studentId);
+          if (row) {
+            row.status = "Present";
+            row.marked_at = data.student.marked_at;
+            highlightedStudentId = studentId;
+            renderAttendance();
+            setTimeout(() => {
+              if (highlightedStudentId === studentId) {
+                highlightedStudentId = null;
+                renderAttendance();
+              }
+            }, 3000);
+          } else {
+            await loadSessionAttendance(sessionId);
+          }
+          if (allowRollNo && manualInput) manualInput.value = "";
+        } else if (data.status === "duplicate") {
+          showFeedback("duplicate", data.message || "Already marked Present");
+          if (allowRollNo && manualInput) manualInput.value = "";
+        } else {
+          showFeedback("error", data.message || "Invalid QR code / Student not found");
+        }
+      } catch {
+        showFeedback("error", "Network error while marking attendance.");
+      } finally {
+        isSubmitting = false;
+      }
+    }
+
+    function setScannerUI(running) {
+      isScannerRunning = running;
+      if (startScanBtn) startScanBtn.disabled = running;
+      if (stopScanBtn) stopScanBtn.disabled = !running;
+      if (qrPlaceholder) qrPlaceholder.classList.toggle("hidden", running);
+      if (scannerStatusBadge) {
+        scannerStatusBadge.innerHTML = running
+          ? '<span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>Scanning'
+          : '<span class="h-2 w-2 rounded-full bg-slate-400"></span>Idle';
+        scannerStatusBadge.className = running
+          ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700"
+          : "inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600";
+      }
+    }
+
+    function applyIosVideoAttributes() {
+      if (!qrReaderEl) return;
+      qrReaderEl.querySelectorAll("video").forEach((video) => {
+        video.setAttribute("playsinline", "true");
+        video.setAttribute("webkit-playsinline", "true");
+        video.setAttribute("muted", "true");
+        video.muted = true;
+      });
+    }
+
+    // Observe injected <video> element so iOS Safari never forces fullscreen playback
+    if (qrReaderEl && typeof MutationObserver !== "undefined") {
+      const videoObserver = new MutationObserver(applyIosVideoAttributes);
+      videoObserver.observe(qrReaderEl, { childList: true, subtree: true });
+    }
+
+    function getCameraErrorMessage(err) {
+      const msg = String(err?.name || err?.message || err || "").toLowerCase();
+      const isLocal =
+        location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      if (!window.isSecureContext && !isLocal) {
+        return "Camera requires HTTPS on phones. Please open the Vercel https:// link to scan QR codes, or use the manual fallback below.";
+      }
+      if (msg.includes("notallowed") || msg.includes("permission")) {
+        return "Camera permission was denied. Enable camera access in your browser site settings and tap Start Scanner again (or use the manual fallback below).";
+      }
+      if (msg.includes("notfound") || msg.includes("no camera") || msg.includes("devices")) {
+        return "No camera was found on this device. Use the manual fallback below to mark attendance.";
+      }
+      if (msg.includes("notreadable") || msg.includes("trackstart")) {
+        return "Camera is currently in use by another app or tab. Close it and try again.";
+      }
+      return "Could not access camera. Please allow camera permissions or use the manual fallback below.";
+    }
+
+    async function startScanner() {
+      if (isScannerRunning) return;
+      if (typeof Html5Qrcode === "undefined") {
+        showFeedback("error", "QR scanner library failed to load. Use manual fallback below.");
+        return;
+      }
+      if (!html5QrCode) {
+        html5QrCode = new Html5Qrcode("qrReader");
+      }
+
+      try {
+        setScannerUI(true);
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            aspectRatio: 1.0,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+              const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+              const size = Math.max(140, Math.min(250, Math.floor(minEdge - 40)));
+              return { width: size, height: size };
+            },
+          },
+          (decodedText) => {
+            const now = Date.now();
+            if (isSubmitting) return;
+            if (now - lastScanTime < SCAN_COOLDOWN_MS && decodedText === lastScannedCode) {
+              return;
+            }
+            if (now - lastScanTime < SCAN_COOLDOWN_MS) {
+              return;
+            }
+            lastScanTime = now;
+            lastScannedCode = decodedText;
+            submitAttendance(decodedText, false);
+          },
+          () => {
+            // Ignore per-frame decode misses
+          }
+        );
+        applyIosVideoAttributes();
+      } catch (err) {
+        setScannerUI(false);
+        showFeedback("error", getCameraErrorMessage(err));
+      }
+    }
+
+    window.addEventListener("pagehide", () => {
+      if (isScannerRunning && html5QrCode) {
+        html5QrCode.stop().catch(() => {});
+      }
+    });
+
+    async function stopScanner() {
+      if (!html5QrCode || !isScannerRunning) return;
+      try {
+        await html5QrCode.stop();
+      } catch {
+        // Ignore stop errors if already stopped
+      } finally {
+        setScannerUI(false);
+      }
+    }
+
+    if (startScanBtn) startScanBtn.addEventListener("click", startScanner);
+    if (stopScanBtn) stopScanBtn.addEventListener("click", stopScanner);
+    if (sessionSelect) {
+      sessionSelect.addEventListener("change", () => loadSessionAttendance(sessionSelect.value));
+    }
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => loadSessionAttendance(sessionSelect.value));
+    }
+    if (manualForm) {
+      manualForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        submitAttendance(manualInput.value, true);
+      });
+    }
+    if (searchInput) searchInput.addEventListener("input", renderAttendance);
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        renderAttendance();
+      });
+    });
+
+    renderAttendance();
+  </script>
+</body>
+</html>
