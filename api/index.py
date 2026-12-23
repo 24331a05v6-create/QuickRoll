@@ -50,7 +50,7 @@ app.register_blueprint(admin_bp)
 app.register_blueprint(portal_bp)
 
 
-@app.route("/", methods=["GET"])
+@app.route("/health", methods=["GET"])
 def health_check():
     """Health-check endpoint verifying Flask and Supabase connectivity."""
     try:
@@ -78,6 +78,7 @@ def health_check():
         ), 503
 
 
+@app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
     """Authenticate admin, coordinator, or student via roll_no and mobile_no."""
