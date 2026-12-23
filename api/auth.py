@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta, timezone
 from functools import wraps
+import hashlib
+import secrets
 from typing import Callable
 
 from flask import flash, jsonify, redirect, request, session, url_for
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 try:
     from api.db import get_supabase
@@ -91,6 +94,93 @@ def authenticate_user(roll_no: str, mobile_no: str) -> dict | None:
         return None
 
     return user
+
+
+def hash_reset_token(raw_token: str) -> str:
+    """Hash a raw password reset token using SHA-256 before storing/querying."""
+    return hashlib.sha256((raw_token or "").encode("utf-8")).hexdigest()
+
+
+def find_user_by_email(email: str) -> dict | None:
+    """Find a user by email (case-insensitive trimmed lookup)."""
+    clean_email = (email or "").strip().lower()
+    if not clean_email or "@" not in clean_email:
+        return None
+    supabase = get_supabase()
+    resp = (
+        supabase.table("users")
+        .select("id, roll_no, name, email, role")
+        .eq("email", clean_email)
+        .limit(1)
+        .execute()
+    )
+    rows = resp.data or []
+    return rows[0] if rows else None
+
+
+def create_password_reset_token(user_id: str, ttl_minutes: int = 30) -> str:
+    """Create and persist a hashed one-time password reset token, returning the raw token."""
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hash_reset_token(raw_token)
+    expires_at = (datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)).isoformat()
+
+    supabase = get_supabase()
+    supabase.table("password_resets").insert(
+        {
+            "user_id": user_id,
+            "token_hash": token_hash,
+            "expires_at": expires_at,
+        }
+    ).execute()
+    return raw_token
+
+
+def get_valid_reset_record(raw_token: str) -> dict | None:
+    """Return the password_resets row if token exists, is unused, and has not expired."""
+    if not raw_token:
+        return None
+    token_hash = hash_reset_token(raw_token)
+    supabase = get_supabase()
+    resp = (
+        supabase.table("password_resets")
+        .select("id, user_id, expires_at, used_at")
+        .eq("token_hash", token_hash)
+        .limit(1)
+        .execute()
+    )
+    rows = resp.data or []
+    if not rows:
+        return None
+
+    record = rows[0]
+    if record.get("used_at"):
+        return None
+
+    try:
+        expires_at = datetime.fromisoformat(
+            str(record.get("expires_at", "")).replace("Z", "+00:00")
+        )
+    except ValueError:
+        return None
+
+    if expires_at <= datetime.now(timezone.utc):
+        return None
+
+    return record
+
+
+def complete_password_reset(reset_record: dict, new_password: str) -> None:
+    """Update the user's password hash and mark the reset token as used."""
+    supabase = get_supabase()
+    new_hash = generate_password_hash(new_password)
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    supabase.table("users").update({"mobile_no_hash": new_hash}).eq(
+        "id", reset_record["user_id"]
+    ).execute()
+    supabase.table("password_resets").update({"used_at": now_iso}).eq(
+        "id", reset_record["id"]
+    ).execute()
 
 
 def role_required(*allowed_roles: str) -> Callable:

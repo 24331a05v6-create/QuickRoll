@@ -103,7 +103,7 @@ def student_dashboard():
     # Fetch ONLY this logged-in student's profile & QR token
     student_resp = (
         supabase.table("users")
-        .select("id, roll_no, name, qr_token")
+        .select("id, roll_no, name, qr_token, department, year, section, email")
         .eq("id", user["user_id"])
         .eq("role", "student")
         .limit(1)
@@ -115,6 +115,10 @@ def student_dashboard():
         "roll_no": user["roll_no"],
         "name": user["name"],
         "qr_token": "",
+        "department": None,
+        "year": None,
+        "section": None,
+        "email": None,
     }
 
     # Fetch workshop sessions ordered by date/time (most recent first)

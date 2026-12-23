@@ -99,8 +99,28 @@
             {{ student.roll_no }}
           </p>
 
+          <!-- Student Profile Details -->
+          <dl class="mt-5 grid grid-cols-2 gap-3 text-left sm:grid-cols-3">
+            <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+              <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Department</dt>
+              <dd class="mt-0.5 text-sm font-semibold text-slate-900 truncate">{{ student.department or '—' }}</dd>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+              <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Year</dt>
+              <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ student.year or '—' }}</dd>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
+              <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Section</dt>
+              <dd class="mt-0.5 text-sm font-semibold text-slate-900">{{ student.section or '—' }}</dd>
+            </div>
+            <div class="col-span-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 sm:col-span-3">
+              <dt class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Email</dt>
+              <dd class="mt-0.5 text-sm font-medium text-slate-900 break-all">{{ student.email or '—' }}</dd>
+            </div>
+          </dl>
+
           <!-- Private Summary Cards -->
-          <div class="mt-6 grid grid-cols-3 gap-3">
+          <div class="mt-5 grid grid-cols-3 gap-3">
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sessions</p>
               <p class="mt-1 text-xl font-bold text-slate-900">{{ summary.total_sessions }}</p>

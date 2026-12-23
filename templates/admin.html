@@ -473,6 +473,51 @@
               />
             </div>
 
+            <div>
+              <label for="user_department" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Department</label>
+              <input
+                id="user_department"
+                name="department"
+                type="text"
+                placeholder="e.g. CSE, ECE"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="user_year" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Year</label>
+                <input
+                  id="user_year"
+                  name="year"
+                  type="text"
+                  placeholder="e.g. 2"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
+              <div>
+                <label for="user_section" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Section</label>
+                <input
+                  id="user_section"
+                  name="section"
+                  type="text"
+                  placeholder="e.g. A"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                />
+              </div>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="user_email" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Email (for password reset)</label>
+              <input
+                id="user_email"
+                name="email"
+                type="email"
+                placeholder="e.g. student@college.edu"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              />
+            </div>
+
             <div class="sm:col-span-2 flex flex-col gap-3 sm:flex-row sm:items-end">
               <div class="flex-1">
                 <label for="user_role" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">Role</label>
@@ -516,8 +561,8 @@
 
             <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
               <p class="font-semibold text-slate-700">Expected columns:</p>
-              <code class="mt-1 block font-mono text-indigo-700">name,roll_no,mobile_no,role</code>
-              <p class="mt-1"><code>role</code> is optional (defaults to <code>student</code>; allowed: <code>student</code>, <code>coordinator</code>). Duplicate <code>roll_no</code> rows are skipped automatically.</p>
+              <code class="mt-1 block font-mono text-indigo-700 break-all">name,roll_no,mobile_no,role,department,year,section,email</code>
+              <p class="mt-1">Required: <code>name</code>, <code>roll_no</code>, <code>mobile_no</code>. Optional: <code>role</code> (defaults to <code>student</code>), <code>department</code>, <code>year</code>, <code>section</code>, <code>email</code> (or <code>mail</code>). Duplicate <code>roll_no</code> rows are skipped automatically.</p>
             </div>
           </div>
 
@@ -575,6 +620,8 @@
               <tr>
                 <th class="px-5 py-3 sm:px-6">Name</th>
                 <th class="px-5 py-3">Roll No</th>
+                <th class="px-5 py-3">Dept / Yr / Sec</th>
+                <th class="px-5 py-3">Email</th>
                 <th class="px-5 py-3">Role</th>
                 <th class="px-5 py-3 text-right sm:px-6">Action</th>
               </tr>
@@ -584,10 +631,18 @@
                 <tr
                   class="user-row hover:bg-slate-50/70 transition"
                   data-role="{{ u.role }}"
-                  data-search="{{ (u.roll_no ~ ' ' ~ u.name) | lower }}"
+                  data-search="{{ (u.roll_no ~ ' ' ~ u.name ~ ' ' ~ (u.department or '') ~ ' ' ~ (u.year or '') ~ ' ' ~ (u.section or '') ~ ' ' ~ (u.email or '')) | lower }}"
                 >
                   <td class="px-5 py-3 font-medium text-slate-900 sm:px-6">{{ u.name }}</td>
                   <td class="px-5 py-3 whitespace-nowrap font-mono text-xs font-semibold text-slate-700">{{ u.roll_no }}</td>
+                  <td class="px-5 py-3 whitespace-nowrap text-xs text-slate-600">
+                    {% if u.department or u.year or u.section %}
+                      {{ u.department or '—' }} &bull; Y{{ u.year or '—' }} &bull; {{ u.section or '—' }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td class="px-5 py-3 whitespace-nowrap text-xs text-slate-600">{{ u.email or '—' }}</td>
                   <td class="px-5 py-3 whitespace-nowrap">
                     {% if u.role == 'admin' %}
                       <span class="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-indigo-700 ring-1 ring-inset ring-indigo-600/20">Admin</span>

@@ -81,7 +81,7 @@ def admin_dashboard():
 
     users_resp = (
         supabase.table("users")
-        .select("id, roll_no, name, role, created_at")
+        .select("id, roll_no, name, role, department, year, section, email, created_at")
         .order("role", desc=False)
         .order("roll_no", desc=False)
         .execute()
@@ -238,9 +238,17 @@ def create_user():
     roll_no = request.form.get("roll_no", "").strip()
     mobile_no = request.form.get("mobile_no", "").strip()
     role = request.form.get("role", "student").strip().lower()
+    department = request.form.get("department", "").strip() or None
+    year = request.form.get("year", "").strip() or None
+    section = request.form.get("section", "").strip() or None
+    email = request.form.get("email", "").strip().lower() or None
 
     if not name or not roll_no or not mobile_no:
         flash("Please fill in Name, Roll Number, and Mobile Number.", "error")
+        return redirect(url_for("admin.admin_dashboard", tab="users"))
+
+    if email and "@" not in email:
+        flash("Please enter a valid email address.", "error")
         return redirect(url_for("admin.admin_dashboard", tab="users"))
 
     if role not in ALLOWED_CREATABLE_ROLES:
@@ -267,6 +275,10 @@ def create_user():
                 "mobile_no_hash": generate_password_hash(mobile_no),
                 "role": role,
                 "qr_token": secrets.token_urlsafe(16),
+                "department": department,
+                "year": year,
+                "section": section,
+                "email": email,
             }
         ).execute()
         flash(f'Added {role} "{name}" ({roll_no}).', "success")
@@ -344,8 +356,18 @@ def upload_csv():
         roll_no = row.get("roll_no", "")
         mobile_no = row.get("mobile_no", "")
         role = row.get("role", "").lower() or "student"
+        department = row.get("department", "") or None
+        year = row.get("year", "") or None
+        section = row.get("section", "") or None
+        # Accept either 'email' or 'mail' column header
+        email_raw = row.get("email", "") or row.get("mail", "")
+        email = email_raw.lower() if email_raw else None
 
         if not name or not roll_no or not mobile_no:
+            skipped += 1
+            continue
+
+        if email and "@" not in email:
             skipped += 1
             continue
 
@@ -369,6 +391,10 @@ def upload_csv():
                 ),
                 "role": role,
                 "qr_token": secrets.token_urlsafe(16),
+                "department": department,
+                "year": year,
+                "section": section,
+                "email": email,
             }
         )
 
@@ -409,10 +435,18 @@ def download_sample_csv():
     """Return a sample CSV showing the expected bulk upload format."""
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["name", "roll_no", "mobile_no", "role"])
-    writer.writerow(["Aarav Sharma", "WS-2001", "9876543210", "student"])
-    writer.writerow(["Priya Nair", "WS-2002", "9876543211", "student"])
-    writer.writerow(["Rohan Verma", "COORD02", "9876543212", "coordinator"])
+    writer.writerow(
+        ["name", "roll_no", "mobile_no", "role", "department", "year", "section", "email"]
+    )
+    writer.writerow(
+        ["Aarav Sharma", "WS-2001", "9876543210", "student", "CSE", "2", "A", "aarav@college.edu"]
+    )
+    writer.writerow(
+        ["Priya Nair", "WS-2002", "9876543211", "student", "ECE", "3", "B", "priya@college.edu"]
+    )
+    writer.writerow(
+        ["Rohan Verma", "COORD02", "9876543212", "coordinator", "CSE", "4", "A", "rohan@college.edu"]
+    )
 
     return Response(
         output.getvalue(),
@@ -460,7 +494,7 @@ def export_csv(session_id: str):
 
     students_resp = (
         supabase.table("users")
-        .select("id, roll_no, name")
+        .select("id, roll_no, name, department, year, section, email")
         .eq("role", "student")
         .order("roll_no", desc=False)
         .execute()
@@ -477,7 +511,9 @@ def export_csv(session_id: str):
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Roll No", "Name", "Status", "Marked At"])
+    writer.writerow(
+        ["Roll No", "Name", "Department", "Year", "Section", "Email", "Status", "Marked At"]
+    )
 
     for student in students:
         record = att_by_student.get(student["id"])
@@ -490,6 +526,10 @@ def export_csv(session_id: str):
             [
                 _csv_safe(student.get("roll_no")),
                 _csv_safe(student.get("name")),
+                _csv_safe(student.get("department")),
+                _csv_safe(student.get("year")),
+                _csv_safe(student.get("section")),
+                _csv_safe(student.get("email")),
                 status,
                 marked_at,
             ]
