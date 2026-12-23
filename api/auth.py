@@ -70,6 +70,15 @@ def authenticate_user(roll_no: str, mobile_no: str) -> dict | None:
     )
 
     rows = response.data or []
+    if not rows and clean_roll_no != clean_roll_no.upper():
+        response = (
+            supabase.table("users")
+            .select("id, roll_no, name, mobile_no_hash, role")
+            .eq("roll_no", clean_roll_no.upper())
+            .limit(1)
+            .execute()
+        )
+        rows = response.data or []
     if not rows:
         return None
 
