@@ -442,7 +442,6 @@ def _slugify_filename(text: str) -> str:
 def export_csv(session_id: str):
     """Export full attendance report for a session as an in-memory CSV."""
     if not UUID_RE.match(session_id):
-        flash("Invalid session ID.", "error")
         return ("Invalid session ID.", 400)
 
     supabase = get_supabase()

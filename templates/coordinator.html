@@ -1,9 +1,26 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-auth="{{ 'yes' }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Coordinator Scanner — QuickRoll</title>
+  <script>
+    (function () {
+      if (window.location.protocol === "file:" || document.documentElement.dataset.auth !== "yes") {
+        document.documentElement.style.visibility = "hidden";
+        document.addEventListener("DOMContentLoaded", function () {
+          document.body.className = "";
+          document.body.style.cssText = "margin:0;background:#f8fafc;font-family:system-ui,sans-serif;";
+          document.body.innerHTML =
+            '<div style="max-width:460px;margin:15vh auto;padding:28px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:14px;text-align:center;">' +
+            '<h1 style="font-size:20px;margin:0 0 8px;">Access Denied</h1>' +
+            '<p style="font-size:14px;margin:0;line-height:1.6;">This protected page requires server-side authentication and cannot be opened directly or via Live Server.<br><br>Start the Flask server with <code>python api/index.py</code> (or open your Vercel URL) and sign in.</p>' +
+            "</div>";
+          document.documentElement.style.visibility = "visible";
+        });
+      }
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
